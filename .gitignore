@@ -1,0 +1,55 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+appsettings.Production.json
+appsettings.*.local.json
+appsettings.Development.local.json
+
+# Docker & Database
+docker-compose.override.yml
+pgdata/
+postgres_data/
+*.dump
+*.sql.gz
+
+# .NET Build Artifacts
+[Bb]in/
+[Oo]bj/
+out/
+publish/
+[Tt]est[Rr]esults/
+*.trx
+*.nupkg
+packages/
+project.lock.json
+coverage/
+*.lcov
+
+# Mock Journals & Logs
+*.jsonl
+*.log
+
+# IDEs & Editors
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+.idea/
+*.sln.iml
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+*.bak
+*.tmp
+
+# OS Metadata
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store

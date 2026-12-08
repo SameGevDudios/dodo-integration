@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="DodoReportDelivery.Api/DodoReportDelivery.Api.csproj" />
+  <Project Path="DodoReportDelivery.Application/DodoReportDelivery.Application.csproj" />
+  <Project Path="DodoReportDelivery.Domain/DodoReportDelivery.Domain.csproj" />
+  <Project Path="DodoReportDelivery.Infrastructure/DodoReportDelivery.Infrastructure.csproj" />
+  <Project Path="DodoReportDelivery.Mocks/DodoReportDelivery.Mocks.csproj" />
+  <Project Path="DodoReportDelivery.Tests/DodoReportDelivery.Tests.csproj" />
+</Solution>
