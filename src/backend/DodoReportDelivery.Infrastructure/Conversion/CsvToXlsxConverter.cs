@@ -12,6 +12,9 @@ namespace DodoReportDelivery.Infrastructure.Conversion;
 /// </summary>
 public sealed class CsvToXlsxConverter : ICsvToXlsxConverter
 {
+    public const int MaxRows = 250_000;
+    public const int MaxColumns = 1_000;
+
     private static readonly string[] IsoDateFormats =
     [
         "yyyy-MM-dd",
@@ -36,12 +39,21 @@ public sealed class CsvToXlsxConverter : ICsvToXlsxConverter
             Delimiter = ",",
             HasHeaderRecord = true,
             MissingFieldFound = null,
-            BadDataFound = context => throw new InvalidDataException($"Malformed CSV field at row {context.Context.Parser?.Row}: {context.RawRecord}")
+            BadDataFound = context =>
+            {
+                var snippet = context.RawRecord is { Length: > 120 }
+                    ? context.RawRecord[..120] + "..."
+                    : context.RawRecord;
+                throw new InvalidDataException($"Malformed CSV field at row {context.Context.Parser?.Row}: {snippet}");
+            }
         };
 
         using var csv = new CsvReader(reader, config);
         if (!csv.Read() || !csv.ReadHeader() || csv.HeaderRecord is null || csv.HeaderRecord.Length == 0)
             throw new InvalidDataException("CSV file must contain a header row.");
+
+        if (csv.HeaderRecord.Length > MaxColumns)
+            throw new InvalidDataException($"CSV header exceeds maximum supported column count ({MaxColumns}).");
 
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Report");
@@ -59,7 +71,13 @@ public sealed class CsvToXlsxConverter : ICsvToXlsxConverter
         while (csv.Read())
         {
             rowNumber++;
+            if (rowNumber - 1 > MaxRows)
+                throw new InvalidDataException($"CSV exceeds maximum supported row count ({MaxRows}).");
+
             var fieldCount = csv.Parser.Count;
+            if (fieldCount > MaxColumns)
+                throw new InvalidDataException($"CSV row {rowNumber} exceeds maximum supported column count ({MaxColumns}).");
+
             if (fieldCount > maxColumns) maxColumns = fieldCount;
 
             for (var col = 0; col < fieldCount; col++)
@@ -127,7 +145,16 @@ public sealed class CsvToXlsxConverter : ICsvToXlsxConverter
 
     private static string BuildOutputFileName(string? sourceFileName)
     {
-        var baseName = Path.GetFileNameWithoutExtension(sourceFileName);
-        return string.IsNullOrWhiteSpace(baseName) ? "report.xlsx" : $"{baseName}.xlsx";
+        if (string.IsNullOrWhiteSpace(sourceFileName))
+            return "report.xlsx";
+
+        var fileOnly = sourceFileName.Split(['/', '\\']).LastOrDefault() ?? string.Empty;
+        var baseName = Path.GetFileNameWithoutExtension(fileOnly);
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var cleaned = new string(baseName.Where(c => !char.IsControl(c) && !invalidChars.Contains(c)).ToArray()).Trim();
+        if (cleaned.Length > 200)
+            cleaned = cleaned[..200];
+
+        return string.IsNullOrWhiteSpace(cleaned) ? "report.xlsx" : $"{cleaned}.xlsx";
     }
 }

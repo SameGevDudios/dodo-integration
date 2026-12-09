@@ -1,15 +1,11 @@
-using DodoReportDelivery.Application.Common.Models;
 using DodoReportDelivery.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 
 namespace DodoReportDelivery.Api.Controllers;
 
 [ApiController]
 [Route("health")]
-public sealed class HealthController(
-    AppDbContext dbContext,
-    IOptionsMonitor<DeliveryModeSettings> deliverySettings) : ControllerBase
+public sealed class HealthController(AppDbContext dbContext) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
@@ -20,7 +16,6 @@ public sealed class HealthController(
         {
             status,
             database = dbConnected ? "connected" : "unreachable",
-            deliveryMode = deliverySettings.CurrentValue.UseMocks ? "Mocks" : "Live",
             timestampUtc = DateTimeOffset.UtcNow
         };
 

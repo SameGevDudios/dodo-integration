@@ -93,7 +93,9 @@ public sealed class SmtpEmailDeliveryService(
         try
         {
             using var client = new MailKitSmtpClient();
-            var socketOptions = smtp.UseSsl ? SecureSocketOptions.StartTlsWhenAvailable : SecureSocketOptions.None;
+            var socketOptions = smtp.UseSsl
+                ? (smtp.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls)
+                : SecureSocketOptions.None;
             await client.ConnectAsync(smtp.Host, smtp.Port, socketOptions, cancellationToken);
 
             if (!string.IsNullOrWhiteSpace(smtp.Username))

@@ -93,4 +93,16 @@ public sealed class CsvToXlsxConverterTests
     {
         Assert.Throws<InvalidOperationException>(() => _converter.Convert([], "empty.csv"));
     }
+
+    [Fact]
+    public void Convert_SanitizesPathTraversalAndControlCharactersInFileName()
+    {
+        var bytes = Encoding.UTF8.GetBytes("Col\nVal\n");
+        var result = _converter.Convert(bytes, @"..\..\evil\report\r\n.csv");
+
+        Assert.DoesNotContain("..", result.FileName, StringComparison.Ordinal);
+        Assert.DoesNotContain("/", result.FileName, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\", result.FileName, StringComparison.Ordinal);
+        Assert.EndsWith(".xlsx", result.FileName, StringComparison.Ordinal);
+    }
 }

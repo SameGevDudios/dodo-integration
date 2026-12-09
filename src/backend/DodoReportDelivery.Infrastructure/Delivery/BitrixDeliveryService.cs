@@ -1,13 +1,14 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using DodoReportDelivery.Application.Common.Interfaces;
 using DodoReportDelivery.Application.Common.Models;
 using Microsoft.Extensions.Options;
 
 namespace DodoReportDelivery.Infrastructure.Delivery;
 
-public sealed class BitrixDeliveryService(
+public sealed partial class BitrixDeliveryService(
     IHttpClientFactory httpClientFactory,
     IOptions<BitrixSettings> bitrixOptions) : IBitrixDeliveryService
 {
@@ -50,7 +51,7 @@ public sealed class BitrixDeliveryService(
                 var (errorCode, errorDesc) = TryExtractBitrixError(rawBody);
                 return ChannelDeliveryResult.Failure(
                     errorCode ?? ((int)response.StatusCode).ToString(),
-                    errorDesc ?? $"Bitrix24 returned HTTP {(int)response.StatusCode}");
+                    RedactSecret(errorDesc, baseUrl) ?? $"Bitrix24 returned HTTP {(int)response.StatusCode}");
             }
 
             var messageId = TryExtractMessageId(rawBody);
@@ -94,6 +95,18 @@ public sealed class BitrixDeliveryService(
             return (null, null);
         }
     }
+
+    private static string? RedactSecret(string? text, string baseUrl)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+
+        var redacted = text.Replace(baseUrl, "[REDACTED]", StringComparison.OrdinalIgnoreCase);
+        return BitrixWebhookPathRegex().Replace(redacted, "/rest/$1/[REDACTED]");
+    }
+
+    [GeneratedRegex(@"/rest/(\d+)/[^/\s""']+", RegexOptions.IgnoreCase)]
+    private static partial Regex BitrixWebhookPathRegex();
 
     private sealed record BitrixUploadRequest(
         [property: JsonPropertyName("dialogId")] string DialogId,

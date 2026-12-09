@@ -14,13 +14,17 @@ RUN dotnet publish ./DodoReportDelivery.Api/DodoReportDelivery.Api.csproj -c Rel
 FROM mcr.microsoft.com/dotnet/aspnet:8.0-alpine AS final
 WORKDIR /app
 
-RUN apk add --no-cache tzdata icu-libs
+RUN apk add --no-cache tzdata icu-libs \
+    && addgroup -g 10001 -S appgroup \
+    && adduser -u 10001 -S appuser -G appgroup
 
 ENV ASPNETCORE_URLS=http://+:8000 \
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
 EXPOSE 8000
 
-COPY --from=backend-builder /app/publish .
+COPY --from=backend-builder --chown=appuser:appgroup /app/publish .
+
+USER appuser
 
 ENTRYPOINT ["dotnet", "DodoReportDelivery.Api.dll"]

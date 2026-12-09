@@ -1,3 +1,4 @@
+using DodoReportDelivery.Api.Common;
 using DodoReportDelivery.Application.Features.Webhooks.Commands.ProcessSupersetWebhook;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DodoReportDelivery.Api.Controllers;
 
 [Route("api/v1/webhooks")]
+[ServiceFilter(typeof(WebhookAuthFilter))]
 public sealed class WebhookController(ISender sender) : ApiControllerBase
 {
     [HttpPost("/webhook")]

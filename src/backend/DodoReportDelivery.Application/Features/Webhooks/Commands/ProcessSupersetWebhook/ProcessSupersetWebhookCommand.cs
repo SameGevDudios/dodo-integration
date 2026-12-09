@@ -41,7 +41,8 @@ public sealed class ProcessSupersetWebhookCommandHandler(
         ProcessSupersetWebhookCommand request,
         CancellationToken cancellationToken)
     {
-        var reportName = request.ReportName.Trim();
+        var reportName = SanitizeSingleLine(request.ReportName);
+        var sourceFileName = SanitizeSingleLine(request.SourceFileName);
         var payloadHash = ComputePayloadHash(reportName, request.CsvBytes);
         var targets = routingProvider.GetTargets(reportName);
 
@@ -51,7 +52,7 @@ public sealed class ProcessSupersetWebhookCommandHandler(
             {
                 ReportName = reportName,
                 PayloadHash = payloadHash,
-                SourceFileName = request.SourceFileName,
+                SourceFileName = sourceFileName,
                 OutputFileName = string.Empty,
                 Status = DeliveryRunStatus.Ignored,
                 CompletedAtUtc = DateTimeOffset.UtcNow
@@ -66,7 +67,7 @@ public sealed class ProcessSupersetWebhookCommandHandler(
         ConvertedWorkbook workbook;
         try
         {
-            workbook = csvConverter.Convert(request.CsvBytes, request.SourceFileName);
+            workbook = csvConverter.Convert(request.CsvBytes, sourceFileName);
         }
         catch (Exception ex)
         {
@@ -79,7 +80,7 @@ public sealed class ProcessSupersetWebhookCommandHandler(
         {
             ReportName = reportName,
             PayloadHash = payloadHash,
-            SourceFileName = request.SourceFileName,
+            SourceFileName = sourceFileName,
             OutputFileName = workbook.FileName,
             TotalPlanned = targets.Count
         };
@@ -162,9 +163,10 @@ public sealed class ProcessSupersetWebhookCommandHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unhandled delivery error for RunId={RunId}, Recipient={RecipientId}, Channel={Channel}",
-                runId, target.RecipientId, target.Channel);
-            result = ChannelDeliveryResult.Failure("UNHANDLED_EXCEPTION", ex.Message);
+            logger.LogError(
+                "Unhandled delivery error ({ExceptionType}) for RunId={RunId}, Recipient={RecipientId}, Channel={Channel}",
+                ex.GetType().Name, runId, target.RecipientId, target.Channel);
+            result = ChannelDeliveryResult.Failure("UNHANDLED_EXCEPTION", ex.GetType().Name);
         }
 
         if (!result.IsSuccess)
@@ -198,6 +200,17 @@ public sealed class ProcessSupersetWebhookCommandHandler(
         if (run.SucceededCount > 0 || run.SkippedCount > 0)
             return (DeliveryRunStatus.PartialFailure, 207);
         return (DeliveryRunStatus.Failed, 502);
+    }
+
+    private static string SanitizeSingleLine(string value)
+    {
+        var sb = new StringBuilder(value.Length);
+        foreach (var ch in value.Trim())
+        {
+            if (!char.IsControl(ch))
+                sb.Append(ch);
+        }
+        return sb.ToString();
     }
 
     private static string ComputePayloadHash(string reportName, byte[] csvBytes)

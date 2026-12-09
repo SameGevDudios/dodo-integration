@@ -32,7 +32,7 @@ public sealed class SmtpSettings
 public sealed class BitrixSettings
 {
     public const string SectionName = "Bitrix24";
-    public string WebhookBaseUrl { get; set; } = "https://bitrix.example.test/rest/1/sample-secret";
+    public string WebhookBaseUrl { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 30;
 }
 
@@ -42,4 +42,6 @@ public sealed class DeliveryModeSettings
     public bool UseMocks { get; set; } = true;
     public bool RequireApiKeyForDiagnostics { get; set; }
     public string? ApiKey { get; set; }
+    public bool RequireWebhookAuth { get; set; }
+    public string? WebhookSecret { get; set; }
 }

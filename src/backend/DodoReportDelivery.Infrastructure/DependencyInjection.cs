@@ -55,6 +55,9 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(bitrixTimeout);
         });
 
+        // Prevent HttpClientFactory from logging the Bitrix24 webhook URL (contains secret token).
+        httpBuilder.RemoveAllLoggers();
+
         if (useMocks)
         {
             httpBuilder.ConfigurePrimaryHttpMessageHandler(() => new DeliveryMockHttpMessageHandler());

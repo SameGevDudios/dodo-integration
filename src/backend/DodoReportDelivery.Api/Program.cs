@@ -19,6 +19,8 @@ void MapEnv(string envName, string configKey)
 MapEnv("DELIVERY_USE_MOCKS", "Delivery:UseMocks");
 MapEnv("DIAGNOSTICS_REQUIRE_API_KEY", "Delivery:RequireApiKeyForDiagnostics");
 MapEnv("DIAGNOSTICS_API_KEY", "Delivery:ApiKey");
+MapEnv("WEBHOOK_REQUIRE_AUTH", "Delivery:RequireWebhookAuth");
+MapEnv("WEBHOOK_SECRET", "Delivery:WebhookSecret");
 MapEnv("BITRIX24_WEBHOOK_URL", "Bitrix24:WebhookBaseUrl");
 MapEnv("SMTP_HOST", "Smtp:Host");
 MapEnv("SMTP_PORT", "Smtp:Port");
@@ -40,6 +42,7 @@ builder.Services.Configure<FormOptions>(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ApiKeyAuthFilter>();
+builder.Services.AddScoped<WebhookAuthFilter>();
 
 builder.Services.Configure<RouteOptions>(options =>
 {
@@ -84,8 +87,11 @@ using (var scope = app.Services.CreateScope())
     await db.Database.EnsureCreatedAsync();
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.MapControllers();
 

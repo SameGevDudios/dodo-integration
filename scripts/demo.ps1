@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $PSScriptRoot
 $ApiProject = Join-Path $Root "src\backend\DodoReportDelivery.Api\DodoReportDelivery.Api.csproj"
