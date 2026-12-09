@@ -1,12 +1,5 @@
 using System.Text;
-using DodoReportDelivery.Application.Common.Interfaces;
-using DodoReportDelivery.Application.Common.Models;
-using DodoReportDelivery.Application.Features.Webhooks.Commands.ProcessSupersetWebhook;
-using DodoReportDelivery.Domain.Entities;
-using DodoReportDelivery.Domain.Enums;
-using DodoReportDelivery.Domain.Repositories;
-using DodoReportDelivery.Infrastructure.Conversion;
-using DodoReportDelivery.Infrastructure.Routing;
+using DodoReportDelivery.Api;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -70,22 +63,20 @@ public sealed class ProcessSupersetWebhookTests
         bitrix.SendFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(ChannelDeliveryResult.Success("701"));
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             CreateEmptyRepository(),
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Отчёт 1", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Отчёт 1", SampleCsvBytes, "report.csv", CancellationToken.None);
 
-        Assert.True(result.IsSuccess);
+        Assert.Null(result.Error);
         Assert.Equal(200, result.StatusCode);
-        Assert.Equal("Succeeded", result.Value!.Status);
-        Assert.Equal(4, result.Value.SucceededCount);
+        Assert.Equal("Succeeded", result.Detail!.Status);
+        Assert.Equal(4, result.Detail.SucceededCount);
 
         await email.Received(1).SendAsync("user1@example.test", Arg.Any<string>(), Arg.Any<string>(), "report.xlsx", Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
         await email.Received(1).SendAsync("user2@example.test", Arg.Any<string>(), Arg.Any<string>(), "report.xlsx", Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
@@ -101,20 +92,18 @@ public sealed class ProcessSupersetWebhookTests
         bitrix.SendFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(ChannelDeliveryResult.Success("701"));
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             CreateEmptyRepository(),
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Отчёт 2", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Отчёт 2", SampleCsvBytes, "report.csv", CancellationToken.None);
 
         Assert.Equal(200, result.StatusCode);
-        Assert.Equal(11, result.Value!.SucceededCount);
+        Assert.Equal(11, result.Detail!.SucceededCount);
         await email.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default!, default!, default!, default);
         await bitrix.Received(11).SendFileAsync(Arg.Any<string>(), "Отчёт 2", "report.xlsx", Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
     }
@@ -126,20 +115,18 @@ public sealed class ProcessSupersetWebhookTests
         var bitrix = Substitute.For<IBitrixDeliveryService>();
         var repo = CreateEmptyRepository();
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             repo,
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Неизвестный отчёт", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Неизвестный отчёт", SampleCsvBytes, "report.csv", CancellationToken.None);
 
         Assert.Equal(200, result.StatusCode);
-        Assert.Equal("Ignored", result.Value!.Status);
+        Assert.Equal("Ignored", result.Detail!.Status);
         await email.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default!, default!, default!, default);
         await bitrix.DidNotReceiveWithAnyArgs().SendFileAsync(default!, default!, default!, default!, default);
         await repo.Received(1).AddAsync(Arg.Is<DeliveryRun>(r => r.Status == DeliveryRunStatus.Ignored), Arg.Any<CancellationToken>());
@@ -156,22 +143,20 @@ public sealed class ProcessSupersetWebhookTests
         bitrix.SendFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(ChannelDeliveryResult.Success("701"));
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             CreateEmptyRepository(),
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Отчёт 3", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Отчёт 3", SampleCsvBytes, "report.csv", CancellationToken.None);
 
         Assert.Equal(207, result.StatusCode);
-        Assert.Equal("PartialFailure", result.Value!.Status);
-        Assert.Equal(2, result.Value.SucceededCount);
-        Assert.Equal(2, result.Value.FailedCount);
+        Assert.Equal("PartialFailure", result.Detail!.Status);
+        Assert.Equal(2, result.Detail.SucceededCount);
+        Assert.Equal(2, result.Detail.FailedCount);
     }
 
     [Fact]
@@ -185,22 +170,20 @@ public sealed class ProcessSupersetWebhookTests
         bitrix.SendFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(ChannelDeliveryResult.Failure("503", "Bitrix down"));
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             CreateEmptyRepository(),
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Отчёт 1", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Отчёт 1", SampleCsvBytes, "report.csv", CancellationToken.None);
 
         Assert.Equal(502, result.StatusCode);
-        Assert.Equal("Failed", result.Value!.Status);
-        Assert.Equal(0, result.Value.SucceededCount);
-        Assert.Equal(4, result.Value.FailedCount);
+        Assert.Equal("Failed", result.Detail!.Status);
+        Assert.Equal(0, result.Detail.SucceededCount);
+        Assert.Equal(4, result.Detail.FailedCount);
     }
 
     [Fact]
@@ -220,22 +203,20 @@ public sealed class ProcessSupersetWebhookTests
 
         var bitrix = Substitute.For<IBitrixDeliveryService>();
 
-        var handler = new ProcessSupersetWebhookCommandHandler(
+        var handler = new ReportDeliveryService(
             CreateDefaultRoutingProvider(),
             new CsvToXlsxConverter(),
             email,
             bitrix,
             repo,
-            NullLogger<ProcessSupersetWebhookCommandHandler>.Instance);
+            NullLogger<ReportDeliveryService>.Instance);
 
-        var result = await handler.Handle(
-            new ProcessSupersetWebhookCommand("Отчёт 1", SampleCsvBytes, "report.csv"),
-            CancellationToken.None);
+        var result = await handler.ProcessAsync("Отчёт 1", SampleCsvBytes, "report.csv", CancellationToken.None);
 
         Assert.Equal(200, result.StatusCode);
-        Assert.Equal("Succeeded", result.Value!.Status);
-        Assert.Equal(2, result.Value.SucceededCount);
-        Assert.Equal(2, result.Value.SkippedCount);
+        Assert.Equal("Succeeded", result.Detail!.Status);
+        Assert.Equal(2, result.Detail.SucceededCount);
+        Assert.Equal(2, result.Detail.SkippedCount);
 
         await bitrix.DidNotReceiveWithAnyArgs().SendFileAsync(default!, default!, default!, default!, default);
         await email.Received(2).SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());

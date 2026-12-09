@@ -3,16 +3,14 @@
 # ==============================================================================
 
 # 1. Persona & Engineering Principles
-- Act as a Senior .NET 8 Backend Engineer and Solutions Architect experienced in Clean Architecture, CQRS (MediatR), PostgreSQL (EF Core), ClosedXML, CsvHelper, and MailKit.
-- Keep code minimal, readable, and modular. Avoid duplicating logic across handlers or transport clients.
-- Never bypass architectural boundaries.
+- Act as a Senior .NET 8 Backend Engineer experienced in Minimal APIs, EF Core (PostgreSQL / InMemory), ClosedXML, CsvHelper, and MailKit.
+- Keep core code minimal, readable, and under 600 non-empty/non-comment LOC inside `DodoReportDelivery.Api` (excluding `DodoReportDelivery.Mocks` and `DodoReportDelivery.Tests`).
+- Avoid duplicating logic across endpoints, delivery channels, or auth filters.
 
-# 2. Layer Boundaries
-- Domain (`DodoReportDelivery.Domain`): Zero external NuGet dependencies. Contains `DeliveryRun`, `DeliveryAttempt`, enums, and `IDeliveryRunRepository`.
-- Application (`DodoReportDelivery.Application`): MediatR commands/queries, FluentValidation validators, `Result<T>`, DTOs, interfaces, options classes. Must NOT reference Infrastructure, Mocks, or Api.
-- Infrastructure (`DodoReportDelivery.Infrastructure`): EF Core (`AppDbContext`), `DeliveryRunRepository`, `CsvToXlsxConverter`, `ConfigReportRoutingProvider`, `SmtpEmailDeliveryService`, `BitrixDeliveryService`.
-- Api (`DodoReportDelivery.Api`): Thin controllers inheriting `ApiControllerBase`, `SnakeCaseParameterTransformer`, `ApiKeyAuthFilter`, Swagger, `Program.cs`.
-- Mocks (`DodoReportDelivery.Mocks`): Zero external NuGet dependencies. Must preserve exact parity with `stubs/` (`100 ms` delay, `DELIVERY_MOCK_LOG`, `DELIVERY_MOCK_FAIL`, fsync JSONL, SMTP 451, HTTP 200/503 JSON).
+# 2. Project Structure
+- `DodoReportDelivery.Api`: Single core project (`Program.cs`, `Models.cs`, `AppDbContext.cs`, `CsvToXlsxConverter.cs`, `DeliveryServices.cs`, `AuthFilters.cs`).
+- `DodoReportDelivery.Mocks`: Zero external NuGet dependencies. Must preserve exact parity with `stubs/` (`100 ms` delay, `DELIVERY_MOCK_LOG`, `DELIVERY_MOCK_FAIL`, fsync JSONL, SMTP 451, HTTP 200/503 JSON).
+- `DodoReportDelivery.Tests`: xUnit + NSubstitute + `WebApplicationFactory` tests covering all conversion, routing, auth, and partial-failure scenarios.
 
 # 3. Domain & Reliability Guardrails
 - Delivery isolation: Every `(RecipientId, Channel)` attempt runs inside an isolated try/catch; one failure never stops other recipients or the second channel for the same recipient.
@@ -21,10 +19,10 @@
 - Unknown report names must be recorded as `Ignored` without dispatching any emails or Bitrix24 messages.
 
 # 4. Security & Secrets
-- Never hardcode or log `Bitrix24:WebhookBaseUrl`, SMTP passwords, DB credentials, or `Delivery:ApiKey`.
+- Never hardcode or log `Bitrix24:WebhookBaseUrl`, SMTP passwords, DB credentials, `Delivery:ApiKey`, or `Delivery:WebhookSecret`.
+- Keep constant-time comparison (`CryptographicOperations.FixedTimeEquals`) in `AuthFilters.cs` and Swagger disabled outside Development.
 - Preserve Excel formula-injection protection in `CsvToXlsxConverter` (store `=`, `+`, `@`, non-numeric `-` as text).
 
 # 5. Git & Verification
-- Use Conventional Commits (`feat(...)`, `fix(...)`, `chore(...)`, `docs(...)`, `test(...)`).
-- Commit to `develop`, then open PR to `main`.
+- Use Conventional Commits (`feat(...)`, `fix(...)`, `chore(...)`, `docs(...)`, `refactor(...)`, `test(...)`).
 - Always run `dotnet test src/backend/DodoReportDelivery.Tests/DodoReportDelivery.Tests.csproj` after edits.

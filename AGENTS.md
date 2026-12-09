@@ -6,7 +6,7 @@ Guide for AI agents and engineers maintaining **DodoReportDelivery**: a .NET 8 s
 
 ## 1. Architecture & Directory Structure
 
-Modeled on Clean Architecture + CQRS:
+Compact single-project Minimal API architecture (core logic kept under 600 non-empty/non-comment LOC; currently **590 LOC** across 6 files):
 
 ```text
 dodo-integration/
@@ -16,10 +16,13 @@ dodo-integration/
 │   ├── demo.sh                           # POSIX demo script
 │   └── report.csv                        # Sample UTF-8 CSV from spec
 ├── src/backend/
-│   ├── DodoReportDelivery.Domain/        # Entities (DeliveryRun, DeliveryAttempt), Enums, IDeliveryRunRepository
-│   ├── DodoReportDelivery.Application/   # MediatR CQRS, FluentValidation, Result<T>, DTOs, Interfaces, Options
-│   ├── DodoReportDelivery.Infrastructure/# EF Core (PostgreSQL / InMemory), ClosedXML + CsvHelper, MailKit, Bitrix24 HttpClient
-│   ├── DodoReportDelivery.Api/           # Thin controllers, SnakeCaseParameterTransformer, Swagger, ApiKeyAuthFilter
+│   ├── DodoReportDelivery.Api/
+│   │   ├── Program.cs                    # Env mapping, DI, Swagger (Dev), Minimal API endpoints
+│   │   ├── Models.cs                     # Entities, enums, options, DTOs, mapping extensions
+│   │   ├── AppDbContext.cs               # EF Core (PostgreSQL / InMemory) + IDeliveryRunRepository
+│   │   ├── CsvToXlsxConverter.cs         # ClosedXML + CsvHelper CSV->XLSX conversion
+│   │   ├── DeliveryServices.cs           # Routing, SMTP (MailKit/Mock), Bitrix24, ReportDeliveryService
+│   │   └── AuthFilters.cs                # Constant-time endpoint filters (X-Api-Key, X-Webhook-Secret)
 │   ├── DodoReportDelivery.Mocks/         # Zero-dependency C# port of delivery stubs (SMTP 451 / HTTP 200 & 503 + JSONL)
 │   ├── DodoReportDelivery.Tests/         # xUnit + NSubstitute + WebApplicationFactory integration tests
 │   └── DodoReportDelivery.slnx
@@ -33,15 +36,17 @@ dodo-integration/
 └── README.md
 ```
 
-### Layer Rules
-| Layer | Responsibility | Dependencies |
+### Module Responsibilities
+| Project / File | Responsibility | Dependencies |
 | :--- | :--- | :--- |
-| **Domain** | `DeliveryRun`, `DeliveryAttempt`, `DeliveryChannel`, `DeliveryRunStatus`, `DeliveryAttemptStatus`, `IDeliveryRunRepository`. | None. |
-| **Application** | `ProcessSupersetWebhookCommand`, `GetDeliveryRunsQuery`, `GetDeliveryRunByIdQuery`, `Result<T>`, `FluentValidation`, interfaces & options. | **Domain** only. |
-| **Infrastructure** | `AppDbContext` (PostgreSQL / InMemory), `CsvToXlsxConverter` (ClosedXML + CsvHelper), `ConfigReportRoutingProvider`, `SmtpEmailDeliveryService` (MailKit / Mock), `BitrixDeliveryService` (HttpClient / Mock). | **Application**, **Mocks**. |
-| **Api** | `WebhookController` (`POST /webhook`, `POST /api/v1/webhooks/superset`), `DeliveriesController`, `HealthController`, `Program.cs`. | **Application**, **Infrastructure**. |
-| **Mocks** | Standalone BCL-only library (`DeliveryMockJournal`, `DeliveryMockSmtpClient`, `DeliveryMockHttpMessageHandler`, `DeliveryMockWebhookClient`). | None. |
-| **Tests** | Unit and `WebApplicationFactory` integration tests. | **Application**, **Infrastructure**, **Api**, **Mocks**. |
+| **`DodoReportDelivery.Api/Models.cs`** | `DeliveryRun`, `DeliveryAttempt`, enums, options (`ReportRoutingOptions`, `SmtpSettings`, `BitrixSettings`, `DeliveryModeSettings`), `DeliveryRunDetailDto`, `PagedResponse<T>`. | None. |
+| **`DodoReportDelivery.Api/AppDbContext.cs`** | `AppDbContext` (PostgreSQL / InMemory) and `IDeliveryRunRepository` / `DeliveryRunRepository`. | EF Core. |
+| **`DodoReportDelivery.Api/CsvToXlsxConverter.cs`** | `ICsvToXlsxConverter` / `CsvToXlsxConverter`. | ClosedXML, CsvHelper. |
+| **`DodoReportDelivery.Api/DeliveryServices.cs`** | `ConfigReportRoutingProvider`, `SmtpEmailDeliveryService`, `BitrixDeliveryService`, `ReportDeliveryService`. | MailKit, `DodoReportDelivery.Mocks`. |
+| **`DodoReportDelivery.Api/AuthFilters.cs`** | `AuthFilters.RequireSecret` (`X-Api-Key` / `ApiKey`, `X-Webhook-Secret` / `Bearer`). | ASP.NET Core. |
+| **`DodoReportDelivery.Api/Program.cs`** | `.env` mapping, DI, Swagger (Development only), Minimal APIs (`/health`, `/webhook`, `/api/v1/webhooks/superset`, `/api/v1/deliveries`). | All above. |
+| **`DodoReportDelivery.Mocks`** | Standalone BCL-only library (`DeliveryMockJournal`, `DeliveryMockSmtpClient`, `DeliveryMockHttpMessageHandler`, `DeliveryMockWebhookClient`). | None. |
+| **`DodoReportDelivery.Tests`** | Unit and `WebApplicationFactory` integration tests. | `Api`, `Mocks`. |
 
 ---
 
@@ -102,8 +107,8 @@ docker compose up -d --build
 
 ## 4. Guardrails for AI Agents
 
-1. Preserve Clean Architecture dependency boundaries (`Domain` has zero NuGet packages).
-2. Keep custom application code lean (target 250–400 LOC, stay under ~600 LOC excluding tests, mocks, config, and startup wiring).
+1. Keep custom core code in `DodoReportDelivery.Api` **≤ 600 non-empty/non-comment LOC** (currently 590 LOC); avoid re-introducing multi-project boilerplate or MediatR wrappers.
+2. Preserve service interfaces (`IDeliveryRunRepository`, `IEmailDeliveryService`, `IBitrixDeliveryService`, `IReportRoutingProvider`, `ICsvToXlsxConverter`) for unit testing.
 3. Never abort remaining recipients or channels when one delivery attempt fails.
-4. Never commit `.env`, secrets, or `*.jsonl` mock journals; never log `Bitrix24:WebhookBaseUrl`.
+4. Never commit `.env`, secrets, or `*.jsonl` mock journals; never log `Bitrix24:WebhookBaseUrl`, `Delivery:ApiKey`, or `Delivery:WebhookSecret`.
 5. Run `dotnet test` after every backend change.

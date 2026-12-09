@@ -6,25 +6,20 @@
 
 ## Как устроен сервис
 
-Стек и границы слоёв повторяют шаблон Clean Architecture + CQRS на **.NET 8**:
+Сервис построен на **.NET 8 Minimal APIs** в компактной однопроектной архитектуре (core-логика уложена в **590 строк кода** в 6 файлах внутри `DodoReportDelivery.Api`):
 
 ```mermaid
 flowchart LR
-    Superset["Apache Superset 6.1\nPOST /webhook"] --> Api["DodoReportDelivery.Api\nWebhookController / DeliveriesController"]
-    Api --> App["DodoReportDelivery.Application\nMediatR + FluentValidation + Result<T>"]
-    App --> Domain["DodoReportDelivery.Domain\nDeliveryRun / DeliveryAttempt"]
-    App --> Infra["DodoReportDelivery.Infrastructure\nCsvHelper + ClosedXML + MailKit + Bitrix24 + EF Core"]
-    Infra --> PG[("PostgreSQL 17\n(или InMemory в dev)")]
-    Infra -->|"DELIVERY_USE_MOCKS=true"| Mocks["DodoReportDelivery.Mocks\nSMTP 451 / HTTP 200|503 + JSONL"]
-    Infra -->|"DELIVERY_USE_MOCKS=false"| Ext["Реальный SMTP / Bitrix24"]
+    Superset["Apache Superset 6.1\nPOST /webhook"] --> Api["DodoReportDelivery.Api\nMinimal APIs + AuthFilters + ReportDeliveryService"]
+    Api --> Conv["CsvToXlsxConverter\nCsvHelper + ClosedXML"]
+    Api --> PG[("PostgreSQL 17\n(или InMemory в dev)")]
+    Api -->|"DELIVERY_USE_MOCKS=true"| Mocks["DodoReportDelivery.Mocks\nSMTP 451 / HTTP 200|503 + JSONL"]
+    Api -->|"DELIVERY_USE_MOCKS=false"| Ext["Реальный SMTP (MailKit) / Bitrix24"]
 ```
 
 | Проект | Назначение |
 | :--- | :--- |
-| `src/backend/DodoReportDelivery.Domain` | Модели `DeliveryRun`, `DeliveryAttempt`, статусы и контракт `IDeliveryRunRepository`. Без внешних NuGet-пакетов. |
-| `src/backend/DodoReportDelivery.Application` | Команда `ProcessSupersetWebhookCommand`, запросы диагностики (`GetDeliveryRunsQuery`, `GetDeliveryRunByIdQuery`), `Result<T>`, валидаторы FluentValidation. |
-| `src/backend/DodoReportDelivery.Infrastructure` | `CsvToXlsxConverter` (CsvHelper + ClosedXML), `ConfigReportRoutingProvider`, `SmtpEmailDeliveryService` (MimeKit/MailKit), `BitrixDeliveryService`, EF Core (`AppDbContext`). |
-| `src/backend/DodoReportDelivery.Api` | Контроллеры `WebhookController`, `DeliveriesController`, `HealthController`, `SnakeCaseParameterTransformer`, Swagger. |
+| `src/backend/DodoReportDelivery.Api` | Весь core-сервис: `Program.cs` (Minimal APIs и DI), `Models.cs` (сущности, настройки и DTO), `AppDbContext.cs` (EF Core и `DeliveryRunRepository`), `CsvToXlsxConverter.cs`, `DeliveryServices.cs` (`ReportDeliveryService`, `SmtpEmailDeliveryService`, `BitrixDeliveryService`, `ConfigReportRoutingProvider`), `AuthFilters.cs`. |
 | `src/backend/DodoReportDelivery.Mocks` | Отдельный проект-заглушка без внешних зависимостей: имитирует задержку 100 мс, пишет JSONL-журнал с `fsync`, воспроизводит SMTP 451 и HTTP 503. |
 | `src/backend/DodoReportDelivery.Tests` | Модульные и интеграционные (`WebApplicationFactory`) тесты на xUnit и NSubstitute. |
 
@@ -148,7 +143,7 @@ curl -i http://localhost:8000/webhook \
 3. **Проверить логи сервиса и мок-журнал:** сервис пишет предупреждение на каждую неуспешную попытку с `RunId`, `Recipient`, `Channel` и `ErrorCode`, не выводя секретный токен Bitrix24. В режиме заглушек каждая попытка дополнительно фиксируется в `DELIVERY_MOCK_LOG`.
 4. **Безопасно повторить доставку после починки:** достаточно повторно отправить тот же CSV на `/webhook` — Bitrix24-адресаты получат статус `SkippedDuplicate` (дублей в чате не будет), а письма уйдут только тем, у кого они не дошли.
 
-*(Для защиты диагностических эндпоинтов на стенде задайте `DIAGNOSTICS_REQUIRE_API_KEY=true` и `DIAGNOSTICS_API_KEY=...`, передавая заголовок `X-Api-Key`.)*
+*(Для защиты диагностических эндпоинтов на стенде задайте `DIAGNOSTICS_REQUIRE_API_KEY=true` и `DIAGNOSTICS_API_KEY=...`, передавая заголовок `X-Api-Key` или `Authorization: ApiKey ...`. Для защиты вебхука от неавторизованных вызовов задайте `WEBHOOK_REQUIRE_AUTH=true` и `WEBHOOK_SECRET=...`, передавая `X-Webhook-Secret` или `Authorization: Bearer ...`.)*
 
 ---
 

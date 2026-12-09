@@ -23,8 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\DodoReportDelivery.Application\DodoReportDelivery.Application.csproj" />
-    <ProjectReference Include="..\DodoReportDelivery.Infrastructure\DodoReportDelivery.Infrastructure.csproj" />
     <ProjectReference Include="..\DodoReportDelivery.Api\DodoReportDelivery.Api.csproj" />
     <ProjectReference Include="..\DodoReportDelivery.Mocks\DodoReportDelivery.Mocks.csproj" />
   </ItemGroup>

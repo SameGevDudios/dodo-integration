@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using DodoReportDelivery.Application.DTOs;
+using DodoReportDelivery.Api;
 using DodoReportDelivery.Mocks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -114,8 +114,8 @@ public sealed class WebhookEndpointIntegrationTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, diagResponse.StatusCode);
             var diag = await diagResponse.Content.ReadFromJsonAsync<DeliveryRunDetailDto>();
             Assert.NotNull(diag);
-            Assert.Equal(2, diag!.Attempts.Count(a => a.Channel == "Email" && a.Status == "Failed" && a.ErrorCode == "451"));
-            Assert.Equal(2, diag.Attempts.Count(a => a.Channel == "Bitrix24" && a.Status == "Accepted"));
+            Assert.Equal(2, diag!.Attempts!.Count(a => a.Channel == "Email" && a.Status == "Failed" && a.ErrorCode == "451"));
+            Assert.Equal(2, diag.Attempts!.Count(a => a.Channel == "Bitrix24" && a.Status == "Accepted"));
         }
 
         // 4. Retry after SMTP recovers: skips already accepted Bitrix24, delivers only Email -> 200 OK
