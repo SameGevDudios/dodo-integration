@@ -1,0 +1,28 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore src/backend/DodoReportDelivery.slnx
+
+      - name: Build
+        run: dotnet build src/backend/DodoReportDelivery.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test src/backend/DodoReportDelivery.Tests/DodoReportDelivery.Tests.csproj --configuration Release --no-build --verbosity normal

@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/TestResults
+*.jsonl
+*.log
+.vs
+.idea
+.vscode
+pgdata
+postgres_data

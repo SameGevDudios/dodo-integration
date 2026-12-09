@@ -1,0 +1,78 @@
+services:
+  dodo-delivery-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dodo_delivery_service
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - DB_PROVIDER=${DB_PROVIDER:-PostgreSQL}
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=${POSTGRES_DB:-dodo_delivery_db};Username=${POSTGRES_USER:-dodo_user};Password=${POSTGRES_PASSWORD:-ChangeThisSecurePostgresPassword123!}
+      - DELIVERY_USE_MOCKS=${DELIVERY_USE_MOCKS:-true}
+      - DELIVERY_MOCK_LOG=${DELIVERY_MOCK_LOG:-/tmp/delivery-mock.jsonl}
+      - DELIVERY_MOCK_FAIL=${DELIVERY_MOCK_FAIL:-}
+      - DIAGNOSTICS_REQUIRE_API_KEY=${DIAGNOSTICS_REQUIRE_API_KEY:-false}
+      - DIAGNOSTICS_API_KEY=${DIAGNOSTICS_API_KEY:-}
+      - WEBHOOK_REQUIRE_AUTH=${WEBHOOK_REQUIRE_AUTH:-false}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
+      - SMTP_HOST=${SMTP_HOST:-smtp.example.test}
+      - SMTP_PORT=${SMTP_PORT:-25}
+      - SMTP_USE_SSL=${SMTP_USE_SSL:-false}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-reports@example.test}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-Dodo Report Delivery}
+      - BITRIX24_WEBHOOK_URL=${BITRIX24_WEBHOOK_URL:-https://bitrix.example.test/rest/1/sample-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - dodo_net
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: dodo_delivery_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dodo_delivery_db}
+      POSTGRES_USER: ${POSTGRES_USER:-dodo_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeThisSecurePostgresPassword123!}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dodo_user} -d ${POSTGRES_DB:-dodo_delivery_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dodo_net
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: dodo_delivery_pgadmin
+    profiles:
+      - tools
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@dodo.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-ChangeThisPgAdminPassword123!}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      - postgres
+    networks:
+      - dodo_net
+
+volumes:
+  postgres_data:
+    name: dodo_delivery_postgres_data
+
+networks:
+  dodo_net:
+    name: dodo_delivery_network
+    driver: bridge
